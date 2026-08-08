@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 // styles
 import css from "./App.module.css";
@@ -20,37 +21,21 @@ import type { Movie } from "@shared-types/movie";
 import toast, { Toaster } from "react-hot-toast";
 
 const App = () => {
-  const [movies, setMovies] = useState<Movie[]>([]);
   const [query, setQuery] = useState<string>("");
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [isError, setIsError] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentMovie, setCurrentMovie] = useState<Movie | null>(null);
 
-  const handleMoviesSearch = async (
-    query: string,
-  ): Promise<Movie[] | undefined> => {
-    try {
-      setIsLoading(true);
-      setIsError(false);
-      setMovies([]);
-      const fetchedMovies = await fetchMovies(query);
+  const { data, error, isLoading, isError } = useQuery({
+    queryKey: ["movies", query],
+    queryFn: () => fetchMovies(query),
+    enabled: query !== "",
+  });
 
-      if (fetchedMovies && fetchedMovies.length === 0) {
-        toast.error("No movies found for your request.");
-        return;
-      }
-
-      setMovies(fetchedMovies);
-    } catch (error) {
-      if (error instanceof Error) {
-        toast.error(error.message);
-      }
-      setIsError(true);
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    if (data && data.length === 0) {
+      toast.error("No movies found for your request.");
     }
-  };
+  }, [data]);
 
   const onSearchFormSubmit = (formData: FormData): void => {
     const currentQuery = formData.get("query") as string;
@@ -70,23 +55,14 @@ const App = () => {
 
   const closeModal = (): void => setIsModalOpen(false);
 
-  useEffect(() => {
-    if (!query) {
-      return;
-    }
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    handleMoviesSearch(query);
-  }, [query]);
-
   return (
     <div className={css.app}>
       <SearchBar onSubmit={onSearchFormSubmit} />
-      {movies.length > 0 && (
-        <MovieGrid movies={movies} onSelect={onMovieSelect} />
+      {data && data.length > 0 && (
+        <MovieGrid movies={data} onSelect={onMovieSelect} />
       )}
       {isLoading && <Loader />}
-      {isError && <ErrorMessage />}
+      {isError && <ErrorMessage error={error} />}
       {isModalOpen && <MovieModal movie={currentMovie} onClose={closeModal} />}
       <Toaster position="top-center" />
     </div>
