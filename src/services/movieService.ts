@@ -20,10 +20,13 @@ interface MoviesResponse {
   total_results: number;
 }
 
-export const fetchMovies = async (query: string): Promise<Movie[]> => {
+export const fetchMovies = async (
+  query: string,
+  page: number,
+): Promise<MoviesResponse> => {
   const response = await tmdbApi.get<MoviesResponse>(`/search/movie`, {
-    params: { query },
+    params: { query, page },
   });
 
-  return response.data.results;
+  return response.data;
 };
